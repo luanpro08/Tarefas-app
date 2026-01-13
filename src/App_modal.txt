@@ -1,0 +1,18 @@
+﻿      {/* MODAL DE EDIÇÃO */}
+      {editingId && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50" onClick={cancelEdit}>
+          <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} onClick={(e) => e.stopPropagation()} className={w-full max-w-md mx-4 rounded-2xl shadow-2xl border p-6 }>
+            <h2 className={	ext-xl font-bold mb-4 }>Editar Tarefa</h2>
+            <div className="mb-4"><label className={lock text-sm font-medium mb-2 }>Descrição</label><input type="text" value={editText} onChange={(e) => setEditText(e.target.value)} className={w-full px-4 py-2 rounded-lg border focus:outline-none focus:ring-2 focus:ring-blue-500 } autoFocus /></div>
+            <div className="mb-4"><label className={lock text-sm font-medium mb-2 }>Categoria</label><select value={editCategory} onChange={(e) => setEditCategory(e.target.value)} className={w-full px-4 py-2 rounded-lg border focus:outline-none focus:ring-2 focus:ring-blue-500 }>{customTags.map(tag => (<option key={tag.id} value={tag.value}>{tag.name}</option>))}</select></div>
+            <div className="mb-4"><label className={lock text-sm font-medium mb-2 }>Prioridade</label><div className="flex gap-2">{PRIORITIES.map(priority => (<button key={priority.value} onClick={() => setEditPriority(priority.value)} className={lex-1 px-3 py-2 rounded-lg border transition-all }><span className="text-lg">{priority.icon}</span><span className={	ext-xs block }>{priority.label}</span></button>))}</div></div>
+            <div className="mb-6"><label className={lock text-sm font-medium mb-2 }>Data e Hora</label><input type="datetime-local" value={editDueDate} onChange={(e) => setEditDueDate(e.target.value)} className={w-full px-4 py-2 rounded-lg border focus:outline-none focus:ring-2 focus:ring-blue-500 } /></div>
+            <div className="flex gap-3"><button onClick={cancelEdit} className={lex-1 px-4 py-2 rounded-lg font-medium transition-colors }>Cancelar</button><button onClick={saveEdit} className="flex-1 px-4 py-2 rounded-lg font-medium bg-blue-500 hover:bg-blue-600 text-white transition-colors">Salvar</button></div>
+          </motion.div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default App;

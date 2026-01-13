@@ -1,4 +1,4 @@
-/**
+﻿/**
  * ============================================
  * APLICATIVO DE TAREFAS DESKTOP - VERSÃO COMPLETA
  * ============================================
@@ -15,14 +15,16 @@
  * ✅ Integração Electron
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Plus, Trash2, Edit2, Check, X, CheckCircle2,
   Moon, Sun, Settings, Download, Upload, Bell,
   Pin, PinOff, Sliders, Filter, Tag, AlertCircle,
-  Save, Clock, CheckSquare, Calendar, Settings2, Minus
+  Save, Clock, CheckSquare, Calendar, Settings2, Minus, Timer
 } from 'lucide-react';
+import CalendarTab from './components/CalendarTab';
+import TimerTab from './components/TimerTab';
 
 // ============================================
 // INTERFACES E TIPOS
@@ -93,8 +95,11 @@ const App: React.FC = () => {
   const [newTaskText, setNewTaskText] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editText, setEditText] = useState('');
+  const [editCategory, setEditCategory] = useState<string>('other');
+  const [editPriority, setEditPriority] = useState<Priority>('medium');
+  const [editDueDate, setEditDueDate] = useState('');
 
-  // Configurações
+  // ConfiguraÃ§Ãµes
   const [settings, setSettings] = useState<AppSettings>({
     darkMode: false,
     alwaysOnTop: true,
@@ -103,6 +108,7 @@ const App: React.FC = () => {
   });
 
   // UI State
+  const [activeTab, setActiveTab] = useState<'tasks' | 'calendar' | 'timer'>('tasks');
   const [showSettings, setShowSettings] = useState(false);
   const [showTagManager, setShowTagManager] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string | 'all'>('all');
@@ -118,6 +124,7 @@ const App: React.FC = () => {
   const [newTagColor, setNewTagColor] = useState('bg-neutral-700');
 
   const isInitialMount = React.useRef(true);
+  const newTaskInputRef = useRef<HTMLInputElement>(null);
   const isElectron = typeof window !== 'undefined' && window.electronAPI?.isElectron;
 
   // ============================================
@@ -135,7 +142,7 @@ const App: React.FC = () => {
         const loadedSettings = JSON.parse(savedSettings);
         setSettings(loadedSettings);
 
-        // Aplicar configurações do Electron
+        // Aplicar configuraÃ§Ãµes do Electron
         if (isElectron && window.electronAPI) {
           window.electronAPI.toggleAlwaysOnTop(loadedSettings.alwaysOnTop);
           window.electronAPI.setOpacity(loadedSettings.opacity);
@@ -169,12 +176,12 @@ const App: React.FC = () => {
     }
   }, [tasks]);
 
-  // Salvar configurações
+  // Salvar configuraÃ§Ãµes
   useEffect(() => {
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
     } catch (error) {
-      console.error('Erro ao salvar configurações:', error);
+      console.error('Erro ao salvar configuraÃ§Ãµes:', error);
     }
   }, [settings]);
 
@@ -216,14 +223,14 @@ const App: React.FC = () => {
             t.id === task.id ? { ...t, notified: true } : t
           ));
 
-          // Enviar notificação
+          // Enviar notificaÃ§Ã£o
           if (isElectron && window.electronAPI) {
             window.electronAPI.showNotification(
-              '⏰ Lembrete de Tarefa',
-              `${task.text} ${task.priority === 'high' ? '🔴' : ''}`
+              'â° Lembrete de Tarefa',
+              `${task.text} ${task.priority === 'high' ? 'ðŸ”´' : ''}`
             );
           } else if ('Notification' in window && Notification.permission === 'granted') {
-            new Notification('⏰ Lembrete de Tarefa', {
+            new Notification('â° Lembrete de Tarefa', {
               body: task.text,
               icon: '/icon.png'
             });
@@ -235,7 +242,7 @@ const App: React.FC = () => {
     return () => clearInterval(checkNotifications);
   }, [tasks, settings.notificationsEnabled, isElectron]);
 
-  // Solicitar permissão para notificações (web)
+  // Solicitar permissÃ£o para notificaÃ§Ãµes (web)
   useEffect(() => {
     if (!isElectron && 'Notification' in window && Notification.permission === 'default') {
       Notification.requestPermission();
@@ -245,6 +252,28 @@ const App: React.FC = () => {
   // ============================================
   // FUNÇÕES DE GERENCIAMENTO
   // ============================================
+
+  /* const addTaskFromCalendar = useCallback((date: Date) => {
+    const newTask: Task = {
+      id: Date.now().toString(),
+      text: '', // Start empty to force user to type
+      completed: false,
+      createdAt: Date.now(),
+      category: 'other',
+      priority: 'medium',
+      dueDate: date.getTime(),
+      notified: false
+    };
+
+    setTasks(prev => [...prev, newTask]);
+
+    // Switch tab and start editing immediately
+    setActiveTab('tasks');
+    // Small timeout to ensure render
+    setTimeout(() => {
+      startEditing(newTask);
+    }, 50);
+  }, [startEditing]); */
 
   const addTask = useCallback(() => {
     const trimmedText = newTaskText.trim();
@@ -279,6 +308,9 @@ const App: React.FC = () => {
   const startEditing = useCallback((task: Task) => {
     setEditingId(task.id);
     setEditText(task.text);
+    setEditCategory(task.category as string || 'other');
+    setEditPriority(task.priority || 'medium');
+    setEditDueDate(task.dueDate ? new Date(task.dueDate).toISOString().slice(0, 16) : '');
   }, []);
 
   const saveEdit = useCallback(() => {
@@ -286,17 +318,52 @@ const App: React.FC = () => {
     if (!trimmedText || !editingId) return;
 
     setTasks(prev => prev.map(task =>
-      task.id === editingId ? { ...task, text: trimmedText } : task
+      task.id === editingId ? {
+        ...task,
+        text: trimmedText,
+        category: editCategory,
+        priority: editPriority,
+        dueDate: editDueDate ? new Date(editDueDate).getTime() : undefined,
+        notified: false // Reset notification if date changed
+      } : task
     ));
 
     setEditingId(null);
     setEditText('');
-  }, [editText, editingId]);
+    setEditCategory('other');
+    setEditPriority('medium');
+    setEditDueDate('');
+  }, [editText, editingId, editCategory, editPriority, editDueDate]);
 
   const cancelEdit = useCallback(() => {
     setEditingId(null);
     setEditText('');
+    setEditCategory('other');
+    setEditPriority('medium');
+    setEditDueDate('');
   }, []);
+
+  const addTaskFromCalendar = useCallback((date: Date) => {
+    const newTask: Task = {
+      id: Date.now().toString(),
+      text: '', // Start empty to force user to type
+      completed: false,
+      createdAt: Date.now(),
+      category: 'other',
+      priority: 'medium',
+      dueDate: date.getTime(),
+      notified: false
+    };
+
+    setTasks(prev => [...prev, newTask]);
+
+    // Switch tab and start editing immediately
+    setActiveTab('tasks');
+    // Small timeout to ensure render
+    setTimeout(() => {
+      startEditing(newTask);
+    }, 50);
+  }, [startEditing]);
 
   // ============================================
   // CONFIGURAÇÕES
@@ -414,7 +481,7 @@ const App: React.FC = () => {
   });
 
   // ============================================
-  // ESTATÍSTICAS
+  // ESTATÃSTICAS
   // ============================================
 
   const completedCount = filteredTasks.filter(t => t.completed).length;
@@ -441,7 +508,7 @@ const App: React.FC = () => {
   return (
     <div className={`${darkModeClass} bg-transparent`}>
       <style>{`
-        /* Forçar transparência total nos containers externos para eliminar bordas de canto */
+        /* ForÃ§ar transparÃªncia total nos containers externos para eliminar bordas de canto */
         html, body, #root {
           background: transparent !important;
           margin: 0;
@@ -463,7 +530,7 @@ const App: React.FC = () => {
           scrollbar-width: none !important;
         }
         
-        /* Manter scroll horizontal visível em outros elementos */
+        /* Manter scroll horizontal visÃ­vel em outros elementos */
         div:not(.hide-scrollbar)::-webkit-scrollbar {
           height: 6px;
         }
@@ -540,7 +607,7 @@ const App: React.FC = () => {
                 whileTap={{ scale: 0.95 }}
                 onClick={() => setShowSettings(!showSettings)}
                 className="p-2 bg-white/20 rounded-lg hover:bg-white/30 transition-colors"
-                title="Configurações"
+                title="ConfiguraÃ§Ãµes"
               >
                 <Settings className="h-4 w-4 text-white" />
               </motion.button>
@@ -572,6 +639,42 @@ const App: React.FC = () => {
               )}
             </div>
           </div>
+        </div>
+
+        {/* ============================================ */}
+        {/* BARRA DE NAVEGAÇÃO POR ABAS */}
+        {/* ============================================ */}
+        <div className={`flex border-b ${settings.darkMode ? 'bg-slate-800/50 border-slate-700' : 'bg-slate-50/50 border-slate-200'}`}>
+          <button
+            onClick={() => setActiveTab('tasks')}
+            className={`flex-1 flex items-center justify-center gap-2 px-6 py-3 font-medium transition-all ${activeTab === 'tasks'
+              ? settings.darkMode ? 'bg-slate-700 text-white border-b-2 border-blue-500' : 'bg-white text-slate-900 border-b-2 border-blue-600'
+              : settings.darkMode ? 'text-slate-300 hover:text-white hover:bg-slate-700/50' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              }`}
+          >
+            <CheckSquare className="h-4 w-4" />
+            <span>Tarefas</span>
+          </button>
+          <button
+            onClick={() => setActiveTab('calendar')}
+            className={`flex-1 flex items-center justify-center gap-2 px-6 py-3 font-medium transition-all ${activeTab === 'calendar'
+              ? settings.darkMode ? 'bg-slate-700 text-white border-b-2 border-blue-500' : 'bg-white text-slate-900 border-b-2 border-blue-600'
+              : settings.darkMode ? 'text-slate-300 hover:text-white hover:bg-slate-700/50' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              }`}
+          >
+            <Calendar className="h-4 w-4" />
+            <span>Calendário</span>
+          </button>
+          <button
+            onClick={() => setActiveTab('timer')}
+            className={`flex-1 flex items-center justify-center gap-2 px-6 py-3 font-medium transition-all ${activeTab === 'timer'
+              ? settings.darkMode ? 'bg-slate-700 text-white border-b-2 border-blue-500' : 'bg-white text-slate-900 border-b-2 border-blue-600'
+              : settings.darkMode ? 'text-slate-300 hover:text-white hover:bg-slate-700/50' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              }`}
+          >
+            <Timer className="h-4 w-4" />
+            <span>Foco</span>
+          </button>
         </div>
 
         {/* ============================================ */}
@@ -607,7 +710,7 @@ const App: React.FC = () => {
                   </div>
                 )}
 
-                {/* Notificações */}
+                {/* NotificaÃ§Ãµes */}
                 <div className="flex items-center justify-between">
                   <label className={`text-xs font-medium flex items-center gap-2 ${settings.darkMode ? 'text-slate-300' : 'text-slate-700'
                     }`}>
@@ -744,7 +847,7 @@ const App: React.FC = () => {
                         <option value="bg-red-600">Vermelho</option>
                         <option value="bg-red-700">Vermelho Escuro</option>
                         <option value="bg-red-800">Vermelho Intenso</option>
-                        <option value="bg-red-900">Bordô</option>
+                        <option value="bg-red-900">BordÃ´</option>
                         <option value="bg-orange-600">Laranja</option>
                         <option value="bg-yellow-600">Amarelo</option>
                         <option value="bg-green-600">Verde</option>
@@ -808,7 +911,7 @@ const App: React.FC = () => {
                         {tag.isDefault && (
                           <span className={`text-xs ${settings.darkMode ? 'text-slate-500' : 'text-slate-400'
                             }`}>
-                            Padrão
+                            PadrÃ£o
                           </span>
                         )}
                       </div>
@@ -820,298 +923,315 @@ const App: React.FC = () => {
           )}
         </AnimatePresence>
 
-        {/* ============================================ */}
-        {/* FILTROS */}
-        {/* ============================================ */}
-        <div className={`p-4 border-b ${settings.darkMode ? 'border-slate-700/50 bg-slate-800/30' : 'border-slate-200/50 bg-slate-50/30'
-          }`}>
-          <div className="flex gap-2 overflow-x-auto pb-2">
-            <button
-              onClick={() => setSelectedCategory('all')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${selectedCategory === 'all'
-                ? 'bg-slate-700 text-white'
-                : settings.darkMode
-                  ? 'bg-slate-700/50 text-slate-300 hover:bg-slate-700/70'
-                  : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
-                }`}
-            >
-              Todas
-            </button>
-            {customTags.map(cat => (
-              <button
-                key={cat.value}
-                onClick={() => setSelectedCategory(cat.value)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${selectedCategory === cat.value
-                  ? `${cat.color} text-white`
-                  : settings.darkMode
-                    ? 'bg-slate-700/50 text-slate-300 hover:bg-slate-700/70'
-                    : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
-                  }`}
-              >
-                {cat.name}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* ============================================ */}
-        {/* NOVA TAREFA */}
-        {/* ============================================ */}
-        <div className={`p-5 border-b ${settings.darkMode ? 'border-slate-700/50 bg-slate-800/30' : 'border-slate-200/50 bg-slate-50/30'
-          }`}>
-          <div className="space-y-3">
-            {/* Input de texto */}
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={newTaskText}
-                onChange={(e) => setNewTaskText(e.target.value)}
-                onKeyPress={(e) => handleKeyPress(e, addTask)}
-                placeholder="Nova tarefa..."
-                className={`flex-1 px-4 py-2.5 text-sm rounded-xl border transition-all shadow-sm ${settings.darkMode
-                  ? 'border-slate-600/50 bg-slate-700/50 text-slate-200 placeholder:text-slate-500 focus:ring-slate-500'
-                  : 'border-slate-300/50 bg-white/90 text-slate-700 placeholder:text-slate-400 focus:ring-slate-400'
-                  } focus:outline-none focus:ring-2 focus:border-transparent`}
-              />
-              <motion.button
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={addTask}
-                className="px-5 py-2.5 bg-slate-700 hover:bg-slate-800 dark:bg-slate-600 dark:hover:bg-slate-700 text-white rounded-xl shadow-md hover:shadow-lg transition-all flex items-center gap-2 text-sm font-medium"
-              >
-                <Plus className="h-4 w-4" />
-                <span className="hidden sm:inline">Adicionar</span>
-              </motion.button>
-            </div>
-
-            {/* Categoria, Prioridade e Data */}
-            <div className="flex gap-2 flex-wrap">
-              <select
-                value={newTaskCategory}
-                onChange={(e) => setNewTaskCategory(e.target.value as Category)}
-                className={`px-3 py-1.5 text-xs rounded-lg border transition-colors ${settings.darkMode
-                  ? 'border-slate-600 bg-slate-700 text-slate-200'
-                  : 'border-slate-300 bg-white text-slate-700'
-                  } focus:outline-none focus:ring-2 focus:ring-slate-400`}
-              >
+        {/* CONTEÚDO DAS ABAS */}
+        {activeTab === 'tasks' && (
+          <>
+            {/* ============================================ */}
+            {/* FILTROS */}
+            {/* ============================================ */}
+            <div className={`p-4 border-b ${settings.darkMode ? 'border-slate-700/50 bg-slate-800/30' : 'border-slate-200/50 bg-slate-50/30'
+              }`}>
+              <div className="flex gap-2 overflow-x-auto pb-2">
+                <button
+                  onClick={() => setSelectedCategory('all')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${selectedCategory === 'all'
+                    ? 'bg-slate-700 text-white'
+                    : settings.darkMode
+                      ? 'bg-slate-700/50 text-slate-300 hover:bg-slate-700/70'
+                      : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
+                    }`}
+                >
+                  Todas
+                </button>
                 {customTags.map(cat => (
-                  <option key={cat.value} value={cat.value}>{cat.name}</option>
+                  <button
+                    key={cat.value}
+                    onClick={() => setSelectedCategory(cat.value)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${selectedCategory === cat.value
+                      ? `${cat.color} text-white`
+                      : settings.darkMode
+                        ? 'bg-slate-700/50 text-slate-300 hover:bg-slate-700/70'
+                        : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
+                      }`}
+                  >
+                    {cat.name}
+                  </button>
                 ))}
-              </select>
-
-              <select
-                value={newTaskPriority}
-                onChange={(e) => setNewTaskPriority(e.target.value as Priority)}
-                className={`px-3 py-1.5 text-xs rounded-lg border transition-colors ${settings.darkMode
-                  ? 'border-slate-600 bg-slate-700 text-slate-200'
-                  : 'border-slate-300 bg-white text-slate-700'
-                  } focus:outline-none focus:ring-2 focus:ring-slate-400`}
-              >
-                {PRIORITIES.map(pri => (
-                  <option key={pri.value} value={pri.value}>{pri.icon} {pri.label}</option>
-                ))}
-              </select>
-
-              <input
-                type="datetime-local"
-                value={newTaskDueDate}
-                onChange={(e) => setNewTaskDueDate(e.target.value)}
-                className={`px-3 py-1.5 text-xs rounded-lg border transition-colors ${settings.darkMode
-                  ? 'border-slate-600 bg-slate-700 text-slate-200'
-                  : 'border-slate-300 bg-white text-slate-700'
-                  } focus:outline-none focus:ring-2 focus:ring-slate-400`}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* ============================================ */}
-        {/* LISTA DE TAREFAS */}
-        {/* ============================================ */}
-        <div className="flex-1 p-5 overflow-y-auto custom-scrollbar min-h-0">
-          <AnimatePresence mode="popLayout">
-            {!hasActiveTasks ? (
-              <motion.div
-                key="empty-state"
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.95 }}
-                className="text-center py-12"
-              >
-                <div className={`inline-flex p-4 rounded-full mb-4 ${settings.darkMode ? 'bg-slate-700' : 'bg-slate-100'
-                  }`}>
-                  <CheckCircle2 className={`h-8 w-8 ${settings.darkMode ? 'text-slate-500' : 'text-slate-400'
-                    }`} />
-                </div>
-                <p className={`text-sm font-medium ${settings.darkMode ? 'text-slate-400' : 'text-slate-500'
-                  }`}>
-                  Nenhuma tarefa ainda
-                </p>
-                <p className={`text-xs mt-1 ${settings.darkMode ? 'text-slate-500' : 'text-slate-400'
-                  }`}>
-                  Adicione uma tarefa para começar
-                </p>
-              </motion.div>
-            ) : (
-              <div className="space-y-2">
-                {filteredTasks.map((task) => {
-                  const category = customTags.find(c => c.value === task.category);
-                  const priority = PRIORITIES.find(p => p.value === task.priority);
-                  const isOverdue = task.dueDate && task.dueDate < Date.now() && !task.completed;
-
-                  return (
-                    <motion.div
-                      key={task.id}
-                      initial={{ opacity: 0, x: -20, scale: 0.95 }}
-                      animate={{ opacity: 1, x: 0, scale: 1 }}
-                      exit={{ opacity: 0, x: 20, scale: 0.95 }}
-                      transition={{ duration: 0.2 }}
-                      layout
-                    >
-                      {editingId === task.id ? (
-                        // MODO DE EDIÇÃO
-                        <div className={`flex gap-2 p-3 rounded-xl border shadow-sm ${settings.darkMode
-                          ? 'bg-blue-900/30 border-blue-700/50'
-                          : 'bg-blue-50/50 border-blue-200/50'
-                          }`}>
-                          <input
-                            type="text"
-                            value={editText}
-                            onChange={(e) => setEditText(e.target.value)}
-                            onKeyPress={(e) => handleKeyPress(e, saveEdit)}
-                            className={`flex-1 px-3 py-1.5 text-sm rounded-lg border transition-colors ${settings.darkMode
-                              ? 'border-slate-600 bg-slate-700 text-slate-200'
-                              : 'border-slate-300 bg-white text-slate-700'
-                              } focus:outline-none focus:ring-2 focus:ring-blue-400`}
-                            autoFocus
-                          />
-                          <motion.button
-                            whileHover={{ scale: 1.05 }}
-                            whileTap={{ scale: 0.95 }}
-                            onClick={saveEdit}
-                            className="p-2 bg-green-500 hover:bg-green-600 text-white rounded-lg transition-colors shadow-sm"
-                            title="Salvar"
-                          >
-                            <Check className="h-4 w-4" />
-                          </motion.button>
-                          <motion.button
-                            whileHover={{ scale: 1.05 }}
-                            whileTap={{ scale: 0.95 }}
-                            onClick={cancelEdit}
-                            className={`p-2 text-white rounded-lg transition-colors shadow-sm ${settings.darkMode ? 'bg-slate-600 hover:bg-slate-700' : 'bg-slate-400 hover:bg-slate-500'
-                              }`}
-                            title="Cancelar"
-                          >
-                            <X className="h-4 w-4" />
-                          </motion.button>
-                        </div>
-                      ) : (
-                        // MODO DE VISUALIZAÇÃO
-                        <div className={`flex items-center gap-3 p-3.5 rounded-xl border transition-all group ${task.completed
-                          ? settings.darkMode
-                            ? 'bg-slate-800/50 border-slate-700/50'
-                            : 'bg-slate-50/50 border-slate-200/50'
-                          : settings.darkMode
-                            ? 'bg-slate-800/60 border-slate-700/60 hover:bg-slate-700/70 hover:border-slate-600/60 hover:shadow-lg'
-                            : 'bg-white/60 border-slate-200/60 hover:bg-white/90 hover:border-slate-300/60 hover:shadow-md'
-                          } ${isOverdue ? 'ring-2 ring-red-500/50' : ''}`}>
-                          {/* Checkbox */}
-                          <motion.div
-                            whileHover={{ scale: 1.1 }}
-                            whileTap={{ scale: 0.9 }}
-                            className="flex-shrink-0"
-                          >
-                            <input
-                              type="checkbox"
-                              checked={task.completed}
-                              onChange={() => toggleTask(task.id)}
-                              className={`h-5 w-5 rounded-md border-2 cursor-pointer transition-all ${settings.darkMode
-                                ? 'border-slate-500 text-slate-600 focus:ring-slate-500'
-                                : 'border-slate-300 text-slate-700 focus:ring-slate-400'
-                                } focus:ring-2 focus:ring-offset-0`}
-                            />
-                          </motion.div>
-
-                          {/* Conteúdo */}
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 mb-1">
-                              {/* Prioridade */}
-                              {priority && (
-                                <span className="text-xs">{priority.icon}</span>
-                              )}
-
-                              {/* Texto */}
-                              <span className={`text-sm leading-relaxed transition-all ${task.completed
-                                ? settings.darkMode ? 'line-through text-slate-500' : 'line-through text-slate-400'
-                                : settings.darkMode ? 'text-slate-200' : 'text-slate-700'
-                                }`}>
-                                {task.text}
-                              </span>
-                            </div>
-
-                            {/* Metadados */}
-                            <div className="flex items-center gap-2 flex-wrap">
-                              {/* Categoria */}
-                              {category && (
-                                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${category.color} text-white`}>
-                                  <Tag className="h-2.5 w-2.5" />
-                                  {category.label}
-                                </span>
-                              )}
-
-                              {/* Data de vencimento */}
-                              {task.dueDate && (
-                                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs ${isOverdue
-                                  ? 'bg-red-500/20 text-red-600 dark:text-red-400'
-                                  : settings.darkMode
-                                    ? 'bg-slate-700 text-slate-300'
-                                    : 'bg-slate-200 text-slate-600'
-                                  }`}>
-                                  {isOverdue && <AlertCircle className="h-2.5 w-2.5" />}
-                                  {new Date(task.dueDate).toLocaleString('pt-BR', {
-                                    day: '2-digit',
-                                    month: '2-digit',
-                                    hour: '2-digit',
-                                    minute: '2-digit'
-                                  })}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-
-                          {/* Botões de ação */}
-                          <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                            <motion.button
-                              whileHover={{ scale: 1.1 }}
-                              whileTap={{ scale: 0.9 }}
-                              onClick={() => startEditing(task)}
-                              className="p-1.5 bg-blue-500/90 hover:bg-blue-600 text-white rounded-lg transition-colors shadow-sm"
-                              title="Editar"
-                            >
-                              <Edit2 className="h-3.5 w-3.5" />
-                            </motion.button>
-                            <motion.button
-                              whileHover={{ scale: 1.1 }}
-                              whileTap={{ scale: 0.9 }}
-                              onClick={() => deleteTask(task.id)}
-                              className="p-1.5 bg-red-500/90 hover:bg-red-600 text-white rounded-lg transition-colors shadow-sm"
-                              title="Excluir"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </motion.button>
-                          </div>
-                        </div>
-                      )}
-                    </motion.div>
-                  );
-                })}
               </div>
-            )}
-          </AnimatePresence>
-        </div>
+            </div>
+
+            {/* ============================================ */}
+            {/* NOVA TAREFA */}
+            {/* ============================================ */}
+            <div className={`p-5 border-b ${settings.darkMode ? 'border-slate-700/50 bg-slate-800/30' : 'border-slate-200/50 bg-slate-50/30'
+              }`}>
+              <div className="space-y-3">
+                {/* Input de texto */}
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={newTaskText}
+                    onChange={(e) => setNewTaskText(e.target.value)}
+                    onKeyPress={(e) => handleKeyPress(e, addTask)}
+                    placeholder="Nova tarefa..."
+                    className={`flex-1 px-4 py-2.5 text-sm rounded-xl border transition-all shadow-sm ${settings.darkMode
+                      ? 'border-slate-600/50 bg-slate-700/50 text-slate-200 placeholder:text-slate-500 focus:ring-slate-500'
+                      : 'border-slate-300/50 bg-white/90 text-slate-700 placeholder:text-slate-400 focus:ring-slate-400'
+                      } focus:outline-none focus:ring-2 focus:border-transparent`}
+                  />
+                  <motion.button
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                    onClick={addTask}
+                    className="px-5 py-2.5 bg-slate-700 hover:bg-slate-800 dark:bg-slate-600 dark:hover:bg-slate-700 text-white rounded-xl shadow-md hover:shadow-lg transition-all flex items-center gap-2 text-sm font-medium"
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span className="hidden sm:inline">Adicionar</span>
+                  </motion.button>
+                </div>
+
+                {/* Categoria, Prioridade e Data */}
+                <div className="flex gap-2 flex-wrap">
+                  <select
+                    value={newTaskCategory}
+                    onChange={(e) => setNewTaskCategory(e.target.value as Category)}
+                    className={`px-3 py-1.5 text-xs rounded-lg border transition-colors ${settings.darkMode
+                      ? 'border-slate-600 bg-slate-700 text-slate-200'
+                      : 'border-slate-300 bg-white text-slate-700'
+                      } focus:outline-none focus:ring-2 focus:ring-slate-400`}
+                  >
+                    {customTags.map(cat => (
+                      <option key={cat.value} value={cat.value}>{cat.name}</option>
+                    ))}
+                  </select>
+
+                  <select
+                    value={newTaskPriority}
+                    onChange={(e) => setNewTaskPriority(e.target.value as Priority)}
+                    className={`px-3 py-1.5 text-xs rounded-lg border transition-colors ${settings.darkMode
+                      ? 'border-slate-600 bg-slate-700 text-slate-200'
+                      : 'border-slate-300 bg-white text-slate-700'
+                      } focus:outline-none focus:ring-2 focus:ring-slate-400`}
+                  >
+                    {PRIORITIES.map(pri => (
+                      <option key={pri.value} value={pri.value}>{pri.icon} {pri.label}</option>
+                    ))}
+                  </select>
+
+                  <input
+                    type="datetime-local"
+                    value={newTaskDueDate}
+                    onChange={(e) => setNewTaskDueDate(e.target.value)}
+                    className={`px-3 py-1.5 text-xs rounded-lg border transition-colors ${settings.darkMode
+                      ? 'border-slate-600 bg-slate-700 text-slate-200'
+                      : 'border-slate-300 bg-white text-slate-700'
+                      } focus:outline-none focus:ring-2 focus:ring-slate-400`}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* ============================================ */}
+            {/* LISTA DE TAREFAS */}
+            {/* ============================================ */}
+            <div className="flex-1 p-5 overflow-y-auto custom-scrollbar min-h-0">
+              <AnimatePresence mode="popLayout">
+                {!hasActiveTasks ? (
+                  <motion.div
+                    key="empty-state"
+                    initial={{ opacity: 0, scale: 0.95 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.95 }}
+                    className="text-center py-12"
+                  >
+                    <div className={`inline-flex p-4 rounded-full mb-4 ${settings.darkMode ? 'bg-slate-700' : 'bg-slate-100'
+                      }`}>
+                      <CheckCircle2 className={`h-8 w-8 ${settings.darkMode ? 'text-slate-500' : 'text-slate-400'
+                        }`} />
+                    </div>
+                    <p className={`text-sm font-medium ${settings.darkMode ? 'text-slate-400' : 'text-slate-500'
+                      }`}>
+                      Nenhuma tarefa ainda
+                    </p>
+                    <p className={`text-xs mt-1 ${settings.darkMode ? 'text-slate-500' : 'text-slate-400'
+                      }`}>
+                      Adicione uma tarefa para começar
+                    </p>
+                  </motion.div>
+                ) : (
+                  <div className="space-y-2">
+                    {filteredTasks.map((task) => {
+                      const category = customTags.find(c => c.value === task.category);
+                      const priority = PRIORITIES.find(p => p.value === task.priority);
+                      const isOverdue = task.dueDate && task.dueDate < Date.now() && !task.completed;
+
+                      return (
+                        <motion.div
+                          key={task.id}
+                          initial={{ opacity: 0, x: -20, scale: 0.95 }}
+                          animate={{ opacity: 1, x: 0, scale: 1 }}
+                          exit={{ opacity: 0, x: 20, scale: 0.95 }}
+                          transition={{ duration: 0.2 }}
+                          layout
+                        >
+                          {editingId === task.id ? (
+                            // MODO DE EDIÇÃO
+                            <div className={`flex gap-2 p-3 rounded-xl border shadow-sm ${settings.darkMode
+                              ? 'bg-blue-900/30 border-blue-700/50'
+                              : 'bg-blue-50/50 border-blue-200/50'
+                              }`}>
+                              <input
+                                type="text"
+                                value={editText}
+                                onChange={(e) => setEditText(e.target.value)}
+                                onKeyPress={(e) => handleKeyPress(e, saveEdit)}
+                                className={`flex-1 px-3 py-1.5 text-sm rounded-lg border transition-colors ${settings.darkMode
+                                  ? 'border-slate-600 bg-slate-700 text-slate-200'
+                                  : 'border-slate-300 bg-white text-slate-700'
+                                  } focus:outline-none focus:ring-2 focus:ring-blue-400`}
+                                autoFocus
+                              />
+                              <motion.button
+                                whileHover={{ scale: 1.05 }}
+                                whileTap={{ scale: 0.95 }}
+                                onClick={saveEdit}
+                                className="p-2 bg-green-500 hover:bg-green-600 text-white rounded-lg transition-colors shadow-sm"
+                                title="Salvar"
+                              >
+                                <Check className="h-4 w-4" />
+                              </motion.button>
+                              <motion.button
+                                whileHover={{ scale: 1.05 }}
+                                whileTap={{ scale: 0.95 }}
+                                onClick={cancelEdit}
+                                className={`p-2 text-white rounded-lg transition-colors shadow-sm ${settings.darkMode ? 'bg-slate-600 hover:bg-slate-700' : 'bg-slate-400 hover:bg-slate-500'
+                                  }`}
+                                title="Cancelar"
+                              >
+                                <X className="h-4 w-4" />
+                              </motion.button>
+                            </div>
+                          ) : (
+                            // MODO DE VISUALIZAÇÃO
+                            <div className={`flex items-center gap-3 p-3.5 rounded-xl border transition-all group ${task.completed
+                              ? settings.darkMode
+                                ? 'bg-slate-800/50 border-slate-700/50'
+                                : 'bg-slate-50/50 border-slate-200/50'
+                              : settings.darkMode
+                                ? 'bg-slate-800/60 border-slate-700/60 hover:bg-slate-700/70 hover:border-slate-600/60 hover:shadow-lg'
+                                : 'bg-white/60 border-slate-200/60 hover:bg-white/90 hover:border-slate-300/60 hover:shadow-md'
+                              } ${isOverdue ? 'ring-2 ring-red-500/50' : ''}`}>
+                              {/* Checkbox */}
+                              <motion.div
+                                whileHover={{ scale: 1.1 }}
+                                whileTap={{ scale: 0.9 }}
+                                className="flex-shrink-0"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={task.completed}
+                                  onChange={() => toggleTask(task.id)}
+                                  className={`h-5 w-5 rounded-md border-2 cursor-pointer transition-all ${settings.darkMode
+                                    ? 'border-slate-500 text-slate-600 focus:ring-slate-500'
+                                    : 'border-slate-300 text-slate-700 focus:ring-slate-400'
+                                    } focus:ring-2 focus:ring-offset-0`}
+                                />
+                              </motion.div>
+
+                              {/* ConteÃºdo */}
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2 mb-1">
+                                  {/* Prioridade */}
+                                  {priority && (
+                                    <span className="text-xs">{priority.icon}</span>
+                                  )}
+
+                                  {/* Texto */}
+                                  <span className={`text-sm leading-relaxed transition-all ${task.completed
+                                    ? settings.darkMode ? 'line-through text-slate-500' : 'line-through text-slate-400'
+                                    : settings.darkMode ? 'text-slate-200' : 'text-slate-700'
+                                    }`}>
+                                    {task.text}
+                                  </span>
+                                </div>
+
+                                {/* Metadados */}
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  {/* Categoria */}
+                                  {category && (
+                                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${category.color} text-white`}>
+                                      <Tag className="h-2.5 w-2.5" />
+                                      {category.label}
+                                    </span>
+                                  )}
+
+                                  {/* Data de vencimento */}
+                                  {task.dueDate && (
+                                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs ${isOverdue
+                                      ? 'bg-red-500/20 text-red-600 dark:text-red-400'
+                                      : settings.darkMode
+                                        ? 'bg-slate-700 text-slate-300'
+                                        : 'bg-slate-200 text-slate-600'
+                                      }`}>
+                                      {isOverdue && <AlertCircle className="h-2.5 w-2.5" />}
+                                      {new Date(task.dueDate).toLocaleString('pt-BR', {
+                                        day: '2-digit',
+                                        month: '2-digit',
+                                        hour: '2-digit',
+                                        minute: '2-digit'
+                                      })}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+
+                              {/* Botões de ação */}
+                              <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <motion.button
+                                  whileHover={{ scale: 1.1 }}
+                                  whileTap={{ scale: 0.9 }}
+                                  onClick={() => startEditing(task)}
+                                  className="p-1.5 bg-blue-500/90 hover:bg-blue-600 text-white rounded-lg transition-colors shadow-sm"
+                                  title="Editar"
+                                >
+                                  <Edit2 className="h-3.5 w-3.5" />
+                                </motion.button>
+                                <motion.button
+                                  whileHover={{ scale: 1.1 }}
+                                  whileTap={{ scale: 0.9 }}
+                                  onClick={() => deleteTask(task.id)}
+                                  className="p-1.5 bg-red-500/90 hover:bg-red-600 text-white rounded-lg transition-colors shadow-sm"
+                                  title="Excluir"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </motion.button>
+                              </div>
+                            </div>
+                          )}
+                        </motion.div>
+                      );
+                    })}
+                  </div>
+                )}
+              </AnimatePresence>
+            </div>
+          </>
+        )}
+
+        {activeTab === 'calendar' && (
+          <CalendarTab
+            tasks={tasks}
+            settings={settings}
+            onAddTask={addTaskFromCalendar}
+          />
+        )}
+
+        {activeTab === 'timer' && (
+          <TimerTab settings={settings} />
+        )}
 
         {/* ============================================ */}
-        {/* RODAPÉ E ESTATÍSTICAS */}
+        {/* RODAPÃ‰ E ESTATÃSTICAS */}
         {/* ============================================ */}
         <div className={`px-6 py-4 border-t flex flex-col gap-2 ${settings.darkMode
           ? 'bg-slate-800/50 border-slate-700/50'
@@ -1139,8 +1259,24 @@ const App: React.FC = () => {
           </div>
         </div>
       </motion.div>
+  {/* MODAL DE EDIÇÃO */ }
+{
+  editingId && (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50" onClick={cancelEdit}>
+      <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} onClick={(e) => e.stopPropagation()} className={`w-full max-w-md mx-4 rounded-2xl shadow-2xl border p-6 ${settings.darkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'}`}>
+        <h2 className={`text-xl font-bold mb-4 ${settings.darkMode ? 'text-slate-100' : 'text-slate-900'}`}>Editar Tarefa</h2>
+        <div className="mb-4"><label className={`block text-sm font-medium mb-2 ${settings.darkMode ? 'text-slate-300' : 'text-slate-700'}`}>Descrição</label><input type="text" value={editText} onChange={(e) => setEditText(e.target.value)} className={`w-full px-4 py-2 rounded-lg border focus:outline-none focus:ring-2 focus:ring-blue-500 ${settings.darkMode ? 'bg-slate-700 border-slate-600 text-slate-100' : 'bg-white border-slate-300 text-slate-900'}`} autoFocus /></div>
+        <div className="mb-4"><label className={`block text-sm font-medium mb-2 ${settings.darkMode ? 'text-slate-300' : 'text-slate-700'}`}>Categoria</label><select value={editCategory} onChange={(e) => setEditCategory(e.target.value)} className={`w-full px-4 py-2 rounded-lg border focus:outline-none focus:ring-2 focus:ring-blue-500 ${settings.darkMode ? 'bg-slate-700 border-slate-600 text-slate-100' : 'bg-white border-slate-300 text-slate-900'}`}>{customTags.map(tag => (<option key={tag.id} value={tag.value}>{tag.name}</option>))}</select></div>
+        <div className="mb-4"><label className={`block text-sm font-medium mb-2 ${settings.darkMode ? 'text-slate-300' : 'text-slate-700'}`}>Prioridade</label><div className="flex gap-2">{PRIORITIES.map(priority => (<button key={priority.value} onClick={() => setEditPriority(priority.value)} className={`flex-1 px-3 py-2 rounded-lg border transition-all ${editPriority === priority.value ? 'border-blue-500 bg-blue-500/20' : settings.darkMode ? 'border-slate-600 hover:border-slate-500' : 'border-slate-300 hover:border-slate-400'}`}><span className="text-lg">{priority.icon}</span><span className={`text-xs block ${priority.color}`}>{priority.label}</span></button>))}</div></div>
+        <div className="mb-6"><label className={`block text-sm font-medium mb-2 ${settings.darkMode ? 'text-slate-300' : 'text-slate-700'}`}>Data e Hora</label><input type="datetime-local" value={editDueDate} onChange={(e) => setEditDueDate(e.target.value)} className={`w-full px-4 py-2 rounded-lg border focus:outline-none focus:ring-2 focus:ring-blue-500 ${settings.darkMode ? 'bg-slate-700 border-slate-600 text-slate-100' : 'bg-white border-slate-300 text-slate-900'}`} /></div>
+        <div className="flex gap-3"><button onClick={cancelEdit} className={`flex-1 px-4 py-2 rounded-lg font-medium transition-colors ${settings.darkMode ? 'bg-slate-700 hover:bg-slate-600 text-slate-200' : 'bg-slate-200 hover:bg-slate-300 text-slate-700'}`}>Cancelar</button><button onClick={saveEdit} className="flex-1 px-4 py-2 rounded-lg font-medium bg-blue-500 hover:bg-blue-600 text-white transition-colors">Salvar</button></div>
+      </motion.div>
     </div>
+  )
+}
+    </div >
   );
 };
 
 export default App;
+
