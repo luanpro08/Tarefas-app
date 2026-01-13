@@ -15,16 +15,35 @@
  * ✅ Integração Electron
  */
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Plus, Trash2, Edit2, Check, X, CheckCircle2,
   Moon, Sun, Settings, Download, Upload, Bell,
-  Pin, PinOff, Sliders, Filter, Tag, AlertCircle,
-  Save, Clock, CheckSquare, Calendar, Settings2, Minus, Timer
+  Pin, PinOff, Sliders, Tag, AlertCircle,
+  Save, CheckSquare, Calendar, Minus, Timer
 } from 'lucide-react';
 import CalendarTab from './components/CalendarTab';
 import TimerTab from './components/TimerTab';
+import MiniCalendar from './components/MiniCalendar';
+import logoL from './assets/logo-l.png';
+
+// Declaração de tipo para electronAPI
+declare global {
+  interface Window {
+    electronAPI?: {
+      isElectron: boolean;
+      minimizeWindow: () => void;
+      closeWindow: () => void;
+      setAlwaysOnTop: (value: boolean) => void;
+      toggleAlwaysOnTop: (value: boolean) => void;
+      setOpacity: (value: number) => void;
+      getSystemTheme: () => Promise<string>;
+      onThemeChange: (callback: (theme: string) => void) => void;
+      showNotification: (title: string, body: string) => void;
+    };
+  }
+}
 
 // ============================================
 // INTERFACES E TIPOS
@@ -112,7 +131,7 @@ const App: React.FC = () => {
   const [showSettings, setShowSettings] = useState(false);
   const [showTagManager, setShowTagManager] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string | 'all'>('all');
-  const [selectedPriority, setSelectedPriority] = useState<Priority | undefined>();
+  const [selectedPriority] = useState<Priority | undefined>();
   const [newTaskCategory, setNewTaskCategory] = useState<string>('other');
   const [newTaskPriority, setNewTaskPriority] = useState<Priority>('medium');
   const [newTaskDueDate, setNewTaskDueDate] = useState('');
@@ -124,7 +143,6 @@ const App: React.FC = () => {
   const [newTagColor, setNewTagColor] = useState('bg-neutral-700');
 
   const isInitialMount = React.useRef(true);
-  const newTaskInputRef = useRef<HTMLInputElement>(null);
   const isElectron = typeof window !== 'undefined' && window.electronAPI?.isElectron;
 
   // ============================================
@@ -548,8 +566,8 @@ const App: React.FC = () => {
         initial={{ opacity: 0, scale: 0.98 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.4 }}
-        className={`flex flex-col h-screen w-full overflow-hidden shadow-2xl transition-colors duration-300 ${settings.darkMode ? 'bg-slate-900 shadow-slate-900/50' : 'bg-white shadow-slate-200/50'
-          } rounded-3xl border ${settings.darkMode ? 'border-slate-700/60' : 'border-slate-200/60'}`}
+        className={`flex flex-col h-screen w-full overflow-hidden transition-colors duration-300 ${settings.darkMode ? 'bg-slate-900' : 'bg-white'
+          }`}
       >
 
         {/* ============================================ */}
@@ -561,9 +579,7 @@ const App: React.FC = () => {
           }`} style={{ WebkitAppRegion: 'drag' } as any}>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="p-2 bg-white/20 rounded-lg backdrop-blur-sm">
-                <CheckCircle2 className="h-5 w-5 text-white" />
-              </div>
+              <img src={logoL} alt="TarefasL" className="h-5 w-5 object-contain" />
               <div>
                 <h1 className="text-lg font-semibold text-white tracking-tight">
                   Tarefas
@@ -686,7 +702,7 @@ const App: React.FC = () => {
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: 'auto', opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
-              className={`border-b overflow-hidden ${settings.darkMode ? 'border-slate-700/50 bg-slate-800/50' : 'border-slate-200/50 bg-slate-50/50'
+              className={`border-b overflow-y-auto max-h-80 ${settings.darkMode ? 'border-slate-700/50 bg-slate-800/50' : 'border-slate-200/50 bg-slate-50/50'
                 }`}
             >
               <div className="p-5 space-y-4">
@@ -911,7 +927,7 @@ const App: React.FC = () => {
                         {tag.isDefault && (
                           <span className={`text-xs ${settings.darkMode ? 'text-slate-500' : 'text-slate-400'
                             }`}>
-                            PadrÃ£o
+                            Padrão
                           </span>
                         )}
                       </div>
@@ -1018,15 +1034,22 @@ const App: React.FC = () => {
                     ))}
                   </select>
 
-                  <input
-                    type="datetime-local"
-                    value={newTaskDueDate}
-                    onChange={(e) => setNewTaskDueDate(e.target.value)}
-                    className={`px-3 py-1.5 text-xs rounded-lg border transition-colors ${settings.darkMode
-                      ? 'border-slate-600 bg-slate-700 text-slate-200'
-                      : 'border-slate-300 bg-white text-slate-700'
-                      } focus:outline-none focus:ring-2 focus:ring-slate-400`}
-                  />
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="datetime-local"
+                      value={newTaskDueDate}
+                      onChange={(e) => setNewTaskDueDate(e.target.value)}
+                      className={`px-2 py-1.5 text-xs rounded-lg border transition-colors w-[140px] ${settings.darkMode
+                        ? 'border-slate-600 bg-slate-700 text-slate-200'
+                        : 'border-slate-300 bg-white text-slate-700'
+                        } focus:outline-none focus:ring-2 focus:ring-slate-400`}
+                    />
+                    <MiniCalendar
+                      value={newTaskDueDate}
+                      onChange={setNewTaskDueDate}
+                      darkMode={settings.darkMode}
+                    />
+                  </div>
                 </div>
               </div>
             </div>
@@ -1161,7 +1184,7 @@ const App: React.FC = () => {
                                   {category && (
                                     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${category.color} text-white`}>
                                       <Tag className="h-2.5 w-2.5" />
-                                      {category.label}
+                                      {category.name}
                                     </span>
                                   )}
 
@@ -1259,21 +1282,30 @@ const App: React.FC = () => {
           </div>
         </div>
       </motion.div>
-  {/* MODAL DE EDIÇÃO */ }
-{
-  editingId && (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50" onClick={cancelEdit}>
-      <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} onClick={(e) => e.stopPropagation()} className={`w-full max-w-md mx-4 rounded-2xl shadow-2xl border p-6 ${settings.darkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'}`}>
-        <h2 className={`text-xl font-bold mb-4 ${settings.darkMode ? 'text-slate-100' : 'text-slate-900'}`}>Editar Tarefa</h2>
-        <div className="mb-4"><label className={`block text-sm font-medium mb-2 ${settings.darkMode ? 'text-slate-300' : 'text-slate-700'}`}>Descrição</label><input type="text" value={editText} onChange={(e) => setEditText(e.target.value)} className={`w-full px-4 py-2 rounded-lg border focus:outline-none focus:ring-2 focus:ring-blue-500 ${settings.darkMode ? 'bg-slate-700 border-slate-600 text-slate-100' : 'bg-white border-slate-300 text-slate-900'}`} autoFocus /></div>
-        <div className="mb-4"><label className={`block text-sm font-medium mb-2 ${settings.darkMode ? 'text-slate-300' : 'text-slate-700'}`}>Categoria</label><select value={editCategory} onChange={(e) => setEditCategory(e.target.value)} className={`w-full px-4 py-2 rounded-lg border focus:outline-none focus:ring-2 focus:ring-blue-500 ${settings.darkMode ? 'bg-slate-700 border-slate-600 text-slate-100' : 'bg-white border-slate-300 text-slate-900'}`}>{customTags.map(tag => (<option key={tag.id} value={tag.value}>{tag.name}</option>))}</select></div>
-        <div className="mb-4"><label className={`block text-sm font-medium mb-2 ${settings.darkMode ? 'text-slate-300' : 'text-slate-700'}`}>Prioridade</label><div className="flex gap-2">{PRIORITIES.map(priority => (<button key={priority.value} onClick={() => setEditPriority(priority.value)} className={`flex-1 px-3 py-2 rounded-lg border transition-all ${editPriority === priority.value ? 'border-blue-500 bg-blue-500/20' : settings.darkMode ? 'border-slate-600 hover:border-slate-500' : 'border-slate-300 hover:border-slate-400'}`}><span className="text-lg">{priority.icon}</span><span className={`text-xs block ${priority.color}`}>{priority.label}</span></button>))}</div></div>
-        <div className="mb-6"><label className={`block text-sm font-medium mb-2 ${settings.darkMode ? 'text-slate-300' : 'text-slate-700'}`}>Data e Hora</label><input type="datetime-local" value={editDueDate} onChange={(e) => setEditDueDate(e.target.value)} className={`w-full px-4 py-2 rounded-lg border focus:outline-none focus:ring-2 focus:ring-blue-500 ${settings.darkMode ? 'bg-slate-700 border-slate-600 text-slate-100' : 'bg-white border-slate-300 text-slate-900'}`} /></div>
-        <div className="flex gap-3"><button onClick={cancelEdit} className={`flex-1 px-4 py-2 rounded-lg font-medium transition-colors ${settings.darkMode ? 'bg-slate-700 hover:bg-slate-600 text-slate-200' : 'bg-slate-200 hover:bg-slate-300 text-slate-700'}`}>Cancelar</button><button onClick={saveEdit} className="flex-1 px-4 py-2 rounded-lg font-medium bg-blue-500 hover:bg-blue-600 text-white transition-colors">Salvar</button></div>
-      </motion.div>
-    </div>
-  )
-}
+      {/* MODAL DE EDIÇÃO */}
+      {
+        editingId && (
+          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50" onClick={cancelEdit}>
+            <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} onClick={(e) => e.stopPropagation()} className={`w-full max-w-md mx-4 rounded-2xl shadow-2xl border p-6 ${settings.darkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'}`}>
+              <h2 className={`text-xl font-bold mb-4 ${settings.darkMode ? 'text-slate-100' : 'text-slate-900'}`}>Editar Tarefa</h2>
+              <div className="mb-4"><label className={`block text-sm font-medium mb-2 ${settings.darkMode ? 'text-slate-300' : 'text-slate-700'}`}>Descrição</label><input type="text" value={editText} onChange={(e) => setEditText(e.target.value)} className={`w-full px-4 py-2 rounded-lg border focus:outline-none focus:ring-2 focus:ring-blue-500 ${settings.darkMode ? 'bg-slate-700 border-slate-600 text-slate-100' : 'bg-white border-slate-300 text-slate-900'}`} autoFocus /></div>
+              <div className="mb-4"><label className={`block text-sm font-medium mb-2 ${settings.darkMode ? 'text-slate-300' : 'text-slate-700'}`}>Categoria</label><select value={editCategory} onChange={(e) => setEditCategory(e.target.value)} className={`w-full px-4 py-2 rounded-lg border focus:outline-none focus:ring-2 focus:ring-blue-500 ${settings.darkMode ? 'bg-slate-700 border-slate-600 text-slate-100' : 'bg-white border-slate-300 text-slate-900'}`}>{customTags.map(tag => (<option key={tag.id} value={tag.value}>{tag.name}</option>))}</select></div>
+              <div className="mb-4"><label className={`block text-sm font-medium mb-2 ${settings.darkMode ? 'text-slate-300' : 'text-slate-700'}`}>Prioridade</label><div className="flex gap-2">{PRIORITIES.map(priority => (<button key={priority.value} onClick={() => setEditPriority(priority.value)} className={`flex-1 px-3 py-2 rounded-lg border transition-all ${editPriority === priority.value ? 'border-blue-500 bg-blue-500/20' : settings.darkMode ? 'border-slate-600 hover:border-slate-500' : 'border-slate-300 hover:border-slate-400'}`}><span className="text-lg">{priority.icon}</span><span className={`text-xs block ${priority.color}`}>{priority.label}</span></button>))}</div></div>
+              <div className="mb-6"><label className={`block text-sm font-medium mb-2 ${settings.darkMode ? 'text-slate-300' : 'text-slate-700'}`}>Data e Hora</label><input type="datetime-local" value={editDueDate} onChange={(e) => setEditDueDate(e.target.value)} className={`w-full px-4 py-2 rounded-lg border focus:outline-none focus:ring-2 focus:ring-blue-500 ${settings.darkMode ? 'bg-slate-700 border-slate-600 text-slate-100' : 'bg-white border-slate-300 text-slate-900'}`} /></div>
+              <div className="flex gap-3"><button onClick={cancelEdit} className={`flex-1 px-4 py-2 rounded-lg font-medium transition-colors ${settings.darkMode ? 'bg-slate-700 hover:bg-slate-600 text-slate-200' : 'bg-slate-200 hover:bg-slate-300 text-slate-700'}`}>Cancelar</button><button onClick={saveEdit} className="flex-1 px-4 py-2 rounded-lg font-medium bg-blue-500 hover:bg-blue-600 text-white transition-colors">Salvar</button></div>
+            </motion.div>
+          </div>
+        )
+      }
+
+      {/* Resize Grips for Frameless Window */}
+      {isElectron && (
+        <>
+          <div className="resize-grip resize-grip-right" />
+          <div className="resize-grip resize-grip-bottom" />
+          <div className="resize-grip resize-grip-corner" />
+        </>
+      )}
     </div >
   );
 };

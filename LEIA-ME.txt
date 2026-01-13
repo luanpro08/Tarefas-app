@@ -1,0 +1,111 @@
+================================================================================
+                            LTask - Gerenciador de Tarefas
+                                    Versão 1.0.2 (Beta)
+================================================================================
+
+Obrigado por instalar o LTask!
+
+⚠️  AVISO IMPORTANTE ⚠️
+Este aplicativo está em fase de TESTE (BETA). Algumas funcionalidades podem
+apresentar comportamentos inesperados. Agradecemos sua compreensão e feedback
+para melhorarmos o aplicativo.
+
+================================================================================
+                              FUNCIONALIDADES
+================================================================================
+
+📋 GERENCIAMENTO DE TAREFAS
+   • Criar novas tarefas com título personalizado
+   • Editar tarefas existentes (clique no ícone de lápis)
+   • Marcar tarefas como concluídas (clique no círculo)
+   • Excluir tarefas (clique no ícone de lixeira)
+   • Filtrar tarefas por categoria
+
+🏷️ SISTEMA DE CATEGORIAS (TAGS)
+   • Tags padrão: Trabalho, Pessoal, Estudo, Urgente, Outro
+   • Criar suas próprias tags personalizadas
+   • Escolher cores para cada tag
+   • Gerenciar tags no menu de Configurações
+
+⚡ SISTEMA DE PRIORIDADES
+   • Alta prioridade (vermelho)
+   • Média prioridade (amarelo)  
+   • Baixa prioridade (cinza)
+
+📅 CALENDÁRIO
+   • Visualização mensal das tarefas
+   • Indicadores visuais de tarefas por dia
+   • Clique em uma data para ver/adicionar tarefas
+   • Mini calendário ao criar tarefas
+
+⏱️ TIMER DE FOCO (POMODORO)
+   • Timer configurável para sessões de foco
+   • Alterne entre modo trabalho e pausa
+   • Contador de sessões completadas
+
+⚙️ CONFIGURAÇÕES
+   • Modo Claro/Escuro (clique no ícone de sol/lua)
+   • Always on Top - manter janela sempre visível
+   • Ajustar opacidade da janela
+   • Ativar/desativar notificações de lembretes
+
+💾 BACKUP E SINCRONIZAÇÃO
+   • Exportar seus dados (formato JSON)
+   • Importar dados de backup
+   • Salvamento automático - seus dados nunca são perdidos!
+
+================================================================================
+                              GUIA RÁPIDO DE USO
+================================================================================
+
+1. CRIAR UMA TAREFA
+   → Digite o texto da tarefa no campo "Nova tarefa..."
+   → Escolha a categoria e prioridade
+   → Opcionalmente, defina uma data/hora de vencimento
+   → Pressione Enter ou clique no botão "+"
+
+2. COMPLETAR UMA TAREFA
+   → Clique no círculo à esquerda da tarefa
+   → A tarefa será marcada com um risco
+
+3. EDITAR UMA TAREFA
+   → Clique no ícone de lápis (✏️)
+   → Faça as alterações desejadas
+   → Clique em "✓" para salvar
+
+4. USAR O CALENDÁRIO
+   → Clique na aba "Calendário"
+   → Navegue entre os meses com as setas
+   → Clique em um dia para ver as tarefas daquele dia
+
+5. USAR O TIMER DE FOCO
+   → Clique na aba "Foco"
+   → Configure o tempo desejado
+   → Clique em "Iniciar" para começar
+
+6. FAZER BACKUP
+   → Clique no ícone de configurações (⚙️)
+   → Clique em "Exportar" para salvar seus dados
+   → Para restaurar, clique em "Importar"
+
+================================================================================
+                              ATALHOS DE TECLADO
+================================================================================
+
+Enter          → Adicionar tarefa / Salvar edição
+Escape         → Cancelar edição / Fechar popup
+
+================================================================================
+                              SUPORTE E CONTATO
+================================================================================
+
+Se encontrar algum problema ou tiver sugestões, entre em contato!
+
+📧 Email: luangab0808@gmail.com
+💻 GitHub: https://github.com/luanpro08
+
+Desenvolvido com ❤️ por Luan
+
+================================================================================
+                              LTask v1.0.2 (Beta)
+================================================================================

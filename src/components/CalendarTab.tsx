@@ -114,8 +114,8 @@ const CalendarTab: React.FC<CalendarTabProps> = ({ tasks, settings, onAddTask })
                 </h2>
                 <div className="flex gap-2">
                     <button onClick={goToToday} className={`text-xs font-bold px-3 py-1.5 rounded-lg border transition-colors ${settings.darkMode
-                            ? 'border-slate-600 bg-slate-700 hover:bg-slate-600 text-white'
-                            : 'border-slate-300 bg-white hover:bg-slate-100 text-slate-700'
+                        ? 'border-slate-600 bg-slate-700 hover:bg-slate-600 text-white'
+                        : 'border-slate-300 bg-white hover:bg-slate-100 text-slate-700'
                         }`}>
                         Hoje
                     </button>
@@ -182,11 +182,13 @@ const CalendarTab: React.FC<CalendarTabProps> = ({ tasks, settings, onAddTask })
                                 whileHover={{ scale: 1.02 }}
                                 whileTap={{ scale: 0.98 }}
                                 onClick={() => handleDateClick(dayInfo.date)}
+                                onDoubleClick={() => onAddTask(dayInfo.date)}
                                 className={`relative p-2 rounded-xl border flex flex-col items-start justify-start transition-all ${bgClass} ${borderClass} ${textClass} ${opacityClass}`}
+                                title="Clique duplo para criar tarefa"
                             >
                                 <span className={`text-sm font-medium h-7 w-7 flex items-center justify-center rounded-full mb-1 ${isToday
-                                        ? 'bg-blue-600 text-white shadow-sm'
-                                        : ''
+                                    ? 'bg-blue-600 text-white shadow-sm'
+                                    : ''
                                     }`}>
                                     {dayInfo.date.getDate()}
                                 </span>
@@ -197,10 +199,10 @@ const CalendarTab: React.FC<CalendarTabProps> = ({ tasks, settings, onAddTask })
                                         <div
                                             key={task.id}
                                             className={`h-1.5 flex-1 rounded-full min-w-[6px] max-w-[20px] shadow-sm ${task.completed
-                                                    ? settings.darkMode ? 'bg-slate-600' : 'bg-slate-300'
-                                                    : task.priority === 'high' ? 'bg-red-500'
-                                                        : task.priority === 'medium' ? 'bg-orange-500'
-                                                            : 'bg-blue-500'
+                                                ? settings.darkMode ? 'bg-slate-600' : 'bg-slate-300'
+                                                : task.priority === 'high' ? 'bg-red-500'
+                                                    : task.priority === 'medium' ? 'bg-orange-500'
+                                                        : 'bg-blue-500'
                                                 }`}
                                             title={task.text}
                                         />
@@ -245,10 +247,10 @@ const CalendarTab: React.FC<CalendarTabProps> = ({ tasks, settings, onAddTask })
                                     <div key={task.id} className={`flex items-center gap-3 p-2 rounded-lg border ${settings.darkMode ? 'bg-slate-700/50 border-slate-600' : 'bg-white border-slate-200'
                                         }`}>
                                         <div className={`w-2 h-2 rounded-full ${task.completed
-                                                ? settings.darkMode ? 'bg-slate-500' : 'bg-slate-400'
-                                                : task.priority === 'high' ? 'bg-red-500'
-                                                    : task.priority === 'medium' ? 'bg-orange-500'
-                                                        : 'bg-blue-500'
+                                            ? settings.darkMode ? 'bg-slate-500' : 'bg-slate-400'
+                                            : task.priority === 'high' ? 'bg-red-500'
+                                                : task.priority === 'medium' ? 'bg-orange-500'
+                                                    : 'bg-blue-500'
                                             }`} />
                                         <span className={`text-sm ${task.completed ? 'opacity-50 line-through' : ''}`}>{task.text}</span>
                                     </div>

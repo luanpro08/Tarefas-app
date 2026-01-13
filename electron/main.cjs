@@ -49,9 +49,10 @@ function createWindow() {
             y: settings.y,
             minWidth: 350,
             minHeight: 500,
+            resizable: true,  // Permite redimensionar a janela
             frame: false,  // Remove a barra de título
-            transparent: true,
-            backgroundColor: '#00000000',
+            transparent: false, // Transparência desativada para permitir redimensionamento
+            backgroundColor: '#242424', // Cor de fundo padrão
             alwaysOnTop: settings.alwaysOnTop,
             opacity: settings.opacity,
             webPreferences: {
@@ -72,10 +73,10 @@ function createWindow() {
 
         mainWindow.loadURL(startURL);
 
-        // Abre DevTools em desenvolvimento
-        if (isDev) {
-            mainWindow.webContents.openDevTools({ mode: 'detached' });
-        }
+        // DevTools desativado (descomentar para debug)
+        // if (isDev) {
+        //     mainWindow.webContents.openDevTools({ mode: 'detached' });
+        // }
 
         // Salva posição e tamanho ao fechar
         mainWindow.on('close', () => {

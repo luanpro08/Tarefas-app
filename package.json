@@ -1,7 +1,7 @@
 {
-  "name": "tarefas",
+  "name": "ltask",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.2",
   "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite",
@@ -42,8 +42,8 @@
     "wait-on": "^9.0.3"
   },
   "build": {
-    "appId": "com.tarefas.app",
-    "productName": "Tarefas",
+    "appId": "com.ltask.app",
+    "productName": "LTask",
     "directories": {
       "output": "dist-electron-build"
     },
@@ -51,6 +51,9 @@
       "dist/**/*",
       "electron/**/*",
       "package.json"
+    ],
+    "extraFiles": [
+      "LEIA-ME.txt"
     ],
     "win": {
       "target": [
