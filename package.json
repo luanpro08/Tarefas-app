@@ -53,7 +53,10 @@
       "package.json"
     ],
     "extraFiles": [
-      "LEIA-ME.txt"
+      {
+        "from": "LEIA-ME.txt",
+        "to": "."
+      }
     ],
     "win": {
       "target": [
